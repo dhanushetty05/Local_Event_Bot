@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Local Event Chatbot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 🧩 Fix chat layout to use full height */
+.chat-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+#chat-window {
+  flex-grow: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.assistant-popup {
+  width: 520px;
+  height: 680px;
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  background: white;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 640px) {
+  .assistant-popup {
+    width: 95vw;
+    height: 85vh;
+  }
+}
+
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f0f4f8; }
+    #chat-window::-webkit-scrollbar { width: 10px; }
+    #chat-window::-webkit-scrollbar-thumb { background-color: #a78bfa; border-radius: 8px; }
+    #chat-window::-webkit-scrollbar-track { background: #e5e7eb; }
+    .event-button, .college-button {
+      background: linear-gradient(90deg,#a855f7,#ec4899);
+      color: white; padding: 6px 12px; border-radius: 8px;
+      margin: 4px; cursor: pointer; transition: 0.2s;
+    }
+    .event-button:hover, .college-button:hover { transform: scale(1.05); }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-3 sm:p-6 md:p-10 bg-gray-100">
+
+  <div class="assistant-popup chat-container">
+    <div class="flex-grow flex flex-col bg-white p-4 sm:p-6 min-h-0">
+      <div id="chat-window" class="flex-grow overflow-y-auto space-y-4 rounded-lg bg-gray-50 p-4 shadow-inner border border-gray-200"></div>
+
+    <div class="pt-4 flex items-center gap-2 sm:gap-3">
+  <input id="user-input" type="text" placeholder="Ask about colleges, events..." 
+         class="flex-grow p-3 border rounded-2xl shadow-md text-gray-700 placeholder-gray-400 focus:ring-4 focus:ring-purple-200 focus:border-purple-400" />
+
+  <!-- 🧹 Clear Chat Button -->
+  <button id="clear-button" title="Clear Chat"
+          class="bg-gray-200 hover:bg-gray-300 text-gray-700 p-3 rounded-full shadow-md transition transform hover:scale-105 active:scale-95">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  </button>
+
+  <!-- Existing Send Button -->
+  <button id="send-button"
+          class="bg-gradient-to-r from-purple-500 to-fuchsia-600 text-white p-3 rounded-full shadow-lg transition hover:scale-105">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+    </svg>
+  </button>
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+const apiKey = "AIzaSyDN2YtWumSherxm61BZ1guXXg6hRh_4hO8";
+const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+const chatWindow = document.getElementById('chat-window');
+const userInput = document.getElementById('user-input');
+const sendButton = document.getElementById('send-button');
+document.getElementById('clear-button').addEventListener('click', clearChat);
+
+
+let chatHistory = [];
+
+const collegeData = {
+  "St. Joseph Engineering College": {
+    registrationUrl: "https://sjec.ac.in/events",
+    events: [
+  { name: "Beat Fusion", details: "Group dance competition. Day 1, 10:30 AM. ₹4000. Cultural" },
+  { name: "Rhythm & Raga", details: "Solo singing and instrumental competition. Day 2, 2:00 PM. ₹2500. Cultural" },
+  { name: "StageCraft", details: "Skit and short drama contest. Day 3, 11:00 AM. ₹3000. Cultural" },
+
+  { name: "Tech Titans", details: "Coding and debugging challenge. Day 2, 9:00 AM. ₹5000. Technical" },
+  { name: "HackArena", details: "12-hour hackathon for creative projects. Day 2, 10:00 AM. ₹8000. Technical" },
+  { name: "Circuit Combat", details: "Electronics design and simulation event. Day 3, 1:00 PM. ₹4000. Technical" },
+
+  { name: "BizWhiz", details: "Startup and business quiz competition. Day 1, 3:00 PM. ₹3000. Non-Technical" },
+  { name: "LensCraft", details: "Photography competition based on campus life. Day 2, 12:00 PM. ₹2000. Non-Technical" },
+  { name: "Treasure Trail", details: "Treasure hunt across campus. Day 3, 10:00 AM. ₹4000. Non-Technical" },
+
+  { name: "Goal Rush", details: "5v5 Futsal tournament. Day 3, 3:00 PM. ₹6000. Sports" },
+  { name: "Smash Zone", details: "Badminton singles and doubles. Day 2, 9:30 AM. ₹3500. Sports" },
+  { name: "Power Play", details: "6-a-side cricket match. Day 3, 8:00 AM. ₹7000. Sports" }
+]
+  },
+  "Sahyadri College of Engineering": {
+    registrationUrl: "https://sosc.org.in/events/",
+    events: [
+  { name: "Cultural Confluence", details: "Inter-department cultural showcase. Day 1, 11:00 AM. ₹4000. Cultural" },
+  { name: "Rhythmic Souls", details: "Solo dance competition. Day 2, 1:30 PM. ₹3000. Cultural" },
+  { name: "Voice of Sahyadri", details: "Singing competition. Day 2, 3:00 PM. ₹2500. Cultural" },
+
+  { name: "Code Crusaders", details: "Algorithmic coding contest. Day 1, 9:00 AM. ₹4000. Technical" },
+  { name: "Web Innovate", details: "Web app design hackathon. Day 2, 10:00 AM. ₹6000. Technical" },
+  { name: "Robo Run", details: "Line follower robot competition. Day 3, 9:30 AM. ₹5000. Technical" },
+
+  { name: "Brainiac Buzz", details: "General knowledge quiz. Day 1, 3:00 PM. ₹2500. Non-Technical" },
+  { name: "AdVision", details: "Advertisement creation challenge. Day 2, 12:00 PM. ₹3000. Non-Technical" },
+  { name: "Mystery Quest", details: "Riddle-solving treasure hunt. Day 3, 10:00 AM. ₹3500. Non-Technical" },
+
+  { name: "Kick Off", details: "Mini football league. Day 3, 4:00 PM. ₹6000. Sports" },
+  { name: "Court Kings", details: "3v3 basketball challenge. Day 2, 2:00 PM. ₹5000. Sports" },
+  { name: "Track Titans", details: "400m relay and sprint events. Day 1, 8:30 AM. ₹3000. Sports" }
+]
+  },
+  "Srinivas Institute of Technology": {
+    registrationUrl: "https://events.sitmng.ac.in/",
+    events: [
+  { name: "Dance Duel", details: "Freestyle dance battle. Day 1, 10:30 AM. ₹4000. Cultural" },
+  { name: "Melody Nights", details: "Singing and instrumental night. Day 2, 5:00 PM. ₹3000. Cultural" },
+  { name: "Drama Waves", details: "Stage drama performance. Day 3, 12:00 PM. ₹3500. Cultural" },
+
+  { name: "CodeSprint", details: "Programming and logic event. Day 1, 9:30 AM. ₹5000. Technical" },
+  { name: "Tech Voyage", details: "IoT and Arduino-based innovation contest. Day 2, 10:00 AM. ₹7000. Technical" },
+  { name: "Debug Duel", details: "Code debugging race. Day 3, 9:00 AM. ₹3000. Technical" },
+
+  { name: "QuizMania", details: "Quiz on current affairs and trends. Day 2, 2:00 PM. ₹2500. Non-Technical" },
+  { name: "Shutter Shots", details: "On-spot photography challenge. Day 1, 2:00 PM. ₹2000. Non-Technical" },
+  { name: "Business Tycoon", details: "Mock business plan event. Day 3, 11:00 AM. ₹4000. Non-Technical" },
+
+  { name: "Basket Blitz", details: "3v3 basketball. Day 2, 9:00 AM. ₹4000. Sports" },
+  { name: "Smash Battle", details: "Badminton doubles. Day 1, 3:00 PM. ₹3000. Sports" },
+  { name: "Turf Warriors", details: "5v5 football. Day 3, 4:00 PM. ₹6000. Sports" }
+]
+  },
+  "Shree Devi Institute of Technology": {
+    registrationUrl: "https://sdit.ac.in/category/events/",
+   events: [
+  { name: "Rang De Devi", details: "Theme-based dance contest. Day 1, 11:00 AM. ₹3500. Cultural" },
+  { name: "Sur Sargam", details: "Solo music competition. Day 2, 2:00 PM. ₹2500. Cultural" },
+  { name: "DramaRama", details: "Street play event. Day 3, 10:00 AM. ₹3000. Cultural" },
+
+  { name: "TechStorm", details: "Coding & debugging battle. Day 1, 9:00 AM. ₹5000. Technical" },
+  { name: "Hack-o-Holic", details: "Mini hackathon. Day 2, 10:00 AM. ₹7000. Technical" },
+  { name: "CircuitCraze", details: "PCB wiring competition. Day 3, 9:30 AM. ₹4000. Technical" },
+
+  { name: "MindMash", details: "Brainstorming quiz. Day 1, 3:00 PM. ₹2000. Non-Technical" },
+  { name: "BrandIt", details: "Create your brand logo & tagline. Day 2, 12:00 PM. ₹3000. Non-Technical" },
+  { name: "FunFiesta", details: "Minute-to-win-it games. Day 3, 2:00 PM. ₹2500. Non-Technical" },
+
+  { name: "Cricket Fever", details: "6-a-side cricket. Day 3, 9:00 AM. ₹7000. Sports" },
+  { name: "Volley Vibe", details: "Inter-department volleyball. Day 2, 2:30 PM. ₹4000. Sports" },
+  { name: "Goal Masters", details: "Futsal tournament. Day 1, 4:00 PM. ₹6000. Sports" }
+]
+  },
+  "St. Aloysius College": {
+    registrationUrl: "https://staloysius.edu.in/events",
+    events: [
+  { name: "Symphony Night", details: "Musical concert. Day 1, 5:00 PM. ₹3000. Cultural" },
+  { name: "Dance-o-Mania", details: "Duet and solo dance performances. Day 2, 2:30 PM. ₹3500. Cultural" },
+  { name: "Stage Sparks", details: "Theatre and mime contest. Day 3, 10:30 AM. ₹4000. Cultural" },
+
+  { name: "AlgoWar", details: "Coding marathon for algorithms. Day 1, 9:00 AM. ₹5000. Technical" },
+  { name: "WebSprint", details: "Frontend design competition. Day 2, 10:00 AM. ₹4000. Technical" },
+  { name: "RoboRally", details: "Obstacle robot challenge. Day 3, 11:00 AM. ₹6000. Technical" },
+
+  { name: "BizQuiz", details: "Business & finance quiz. Day 2, 12:30 PM. ₹2000. Non-Technical" },
+  { name: "Pixel Perfect", details: "Photography and editing contest. Day 1, 2:00 PM. ₹2500. Non-Technical" },
+  { name: "Clue Chase", details: "Puzzle-solving and treasure hunt. Day 3, 1:30 PM. ₹3500. Non-Technical" },
+
+  { name: "Volley Champs", details: "Volleyball tournament. Day 3, 10:30 AM. ₹6000. Sports" },
+  { name: "Basket Blitz", details: "3v3 basketball challenge. Day 2, 2:00 PM. ₹4500. Sports" },
+  { name: "Smash Zone", details: "Badminton doubles. Day 1, 9:30 AM. ₹3000. Sports" }
+]
+  }
+};
+
+function sanitize(text) {
+  return text.replace(/\|/g, '').replace(/\*\*/g, '').replace(/\n/g, '<br>');
+}
+
+function appendMessage(text, sender = 'bot') {
+  const div = document.createElement('div');
+  div.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+  const bubble = document.createElement('div');
+  bubble.className = `p-3 rounded-xl max-w-[80%] sm:max-w-md shadow-lg ${
+    sender === 'user'
+      ? 'bg-purple-600 text-white rounded-br-none'
+      : 'bg-purple-100 text-purple-900 border border-purple-300 rounded-tl-none'
+  }`;
+
+  // --- 🧠 Step 1: Map aliases for detection ---
+  const aliasMap = {
+    "SJEC": "St. Joseph Engineering College",
+    "SAHYADRI": "Sahyadri College of Engineering",
+    "SIT": "Srinivas Institute of Technology",
+    "SDIT": "Shree Devi Institute of Technology",
+    "SAC": "St. Aloysius College",
+    "ALOYSIUS": "St. Aloysius College"
+  };
+
+  // --- 🧠 Step 2: Detect correct college ---
+  let foundCollege = null;
+  const lowerText = text.toLowerCase();
+
+  // Check full names first
+  for (const name of Object.keys(collegeData)) {
+    if (lowerText.includes(name.toLowerCase())) {
+      foundCollege = name;
+      break;
+    }
+  }
+
+  // Check aliases if full name not found
+  if (!foundCollege) {
+    for (const [alias, realName] of Object.entries(aliasMap)) {
+      if (lowerText.includes(alias.toLowerCase())) {
+        foundCollege = realName;
+        break;
+      }
+    }
+  }
+
+  // --- 🧹 Step 3: Clean text before formatting ---
+  text = text
+    .replace(/\*\*/g, '')
+    .replace(/\|/g, '')
+    .replace(/\n/g, '<br>');
+
+  // --- 🧩 Step 4: Convert markdown [text](url) links ---
+  text = text.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (match, label, url) => {
+      return `<a href="${url}" target="_blank"
+        class="px-3 py-1.5 mt-2 inline-block rounded-md bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white font-semibold shadow-md hover:scale-105 transition">
+        ${label}
+      </a>`;
+    }
+  );
+
+  // --- 🔗 Step 5: Handle plain [Registration Link] placeholders ---
+  text = text.replace(/\[([^\]]*(Registration[_ ]Link|Registration[_ ]for)[^\]]*)\]/gi, () => {
+    if (foundCollege) {
+      const url = collegeData[foundCollege].registrationUrl;
+      return `<a href="${url}" target="_blank"
+        class="px-3 py-1.5 mt-2 inline-block rounded-md bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white font-semibold shadow-md hover:scale-105 transition">
+        Click here to register
+      </a>`;
+    }
+    return ''; // no link if college unknown
+  });
+
+  // --- 🧩 Step 6: Add registration button only when sure of college ---
+ if (
+  foundCollege &&
+  !text.includes('href=') &&
+  /\b(register|registration)\b/i.test(lowerText) &&
+  !/already provided|above|previous/i.test(lowerText)
+) {
+
+    const url = collegeData[foundCollege].registrationUrl;
+    text += `<br><br><a href="${url}" target="_blank"
+      class="px-3 py-1.5 mt-2 inline-block rounded-md bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white font-semibold shadow-md hover:scale-105 transition">
+      Click here to register
+    </a>`;
+  }
+
+  // --- 🧽 Step 7: Render safely ---
+  const sanitized = text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .trim();
+
+  bubble.innerHTML = sanitized;
+  div.appendChild(bubble);
+  chatWindow.appendChild(div);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+
+
+
+function getSystemInstruction() {
+  let allEvents = '';
+  for (const [college, data] of Object.entries(collegeData)) {
+    allEvents += `\n${college}:\n${data.events.map(e => `- ${e.name}: ${e.details}`).join('\n')}`;
+  }
+
+  return {
+    parts: [{
+      text: `You are a Local Event Chatbot for Mangalore Colleges. Follow these rules:
+1. When user asks "colleges", list: ${Object.keys(collegeData).join(', ')}.
+2. When user asks about a college, list categories: Cultural, Technical, Non-Technical, Sports.
+3. When user asks for a category, list relevant event names.
+4. When user asks for an event, give its description, time, and prize, and ask: "Do you want to register for this event? (Yes/No)".
+5. If user says Yes, show that college's registration link.
+6. If query doesn't match, say: "I am a Local Event bot, I can give you info on the events happening in local."
+
+Event Knowledge:${allEvents}`
+    }]
+  };
+}
+
+async function sendToGemini(prompt) {
+  chatHistory.push({ role: 'user', parts: [{ text: prompt }] });
+
+  // Show typing animation
+  const typingDiv = document.createElement('div');
+  typingDiv.className = 'flex justify-start';
+  typingDiv.innerHTML = `
+    <div class="p-3 rounded-xl max-w-[80%] sm:max-w-md shadow-lg bg-purple-100 text-purple-900 border border-purple-300 rounded-tl-none">
+      <div class="flex items-center space-x-1">
+        <span class="w-2 h-2 bg-purple-700 rounded-full animate-bounce"></span>
+        <span class="w-2 h-2 bg-purple-700 rounded-full animate-bounce [animation-delay:0.15s]"></span>
+        <span class="w-2 h-2 bg-purple-700 rounded-full animate-bounce [animation-delay:0.3s]"></span>
+      </div>
+    </div>
+  `;
+  chatWindow.appendChild(typingDiv);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+
+  try {
+    const payload = { contents: chatHistory, systemInstruction: getSystemInstruction() };
+    const res = await fetch(apiUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    // Remove typing bubble
+    typingDiv.remove();
+
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I didn’t get that.";
+    chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+    appendMessage(reply, 'bot');
+  } catch (err) {
+    typingDiv.remove();
+    appendMessage("⚠️ Error: Could not connect to the API. Try again later.", 'bot');
+  }
+}
+
+
+sendButton.onclick = async () => {
+  const text = userInput.value.trim();
+  if (!text) return;
+  appendMessage(text, 'user');
+  userInput.value = '';
+  await sendToGemini(text);
+};
+
+userInput.addEventListener('keydown', async (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const text = userInput.value.trim();
+    if (!text) return;
+    appendMessage(text, 'user');
+    userInput.value = '';
+    await sendToGemini(text);
+  }
+});
+
+appendMessage("👋 Hi! I am your Local Event Chatbot for Mangalore. Ask for college events or type 'colleges' to begin.");
+function clearChat() {
+  chatWindow.innerHTML = ''; // clear all chat messages
+  chatHistory = []; // reset stored conversation
+  appendMessage("👋 Chat cleared! I'm ready to help you again. Type 'colleges' to begin.", 'bot');
+}
+
+</script>
+</body>
+</html>

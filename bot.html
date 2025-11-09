@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Event Finder</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Poppins", sans-serif;
+      background: linear-gradient(135deg, #f7faff, #e9f0ff);
+      color: #222;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: start;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      color: #007bff;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: #555;
+      font-size: 1rem;
+    }
+
+    .event-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.5rem;
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    .event-card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1);
+      padding: 1rem;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .event-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    .event-card img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      border-radius: 12px;
+      margin-bottom: 0.8rem;
+    }
+
+    .event-card h3 {
+      color: #333;
+      margin-bottom: 0.3rem;
+      font-size: 1.1rem;
+    }
+
+    .event-card p {
+      font-size: 0.9rem;
+      color: #555;
+      margin-bottom: 0.6rem;
+    }
+
+    .event-card a {
+      display: inline-block;
+      padding: 0.5rem 0.9rem;
+      background: #007bff;
+      color: #fff;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: background 0.2s ease;
+    }
+
+    .event-card a:hover {
+      background: #0056b3;
+    }
+
+    /* --- Chatbot Floating Button --- */
+    .chat-btn {
+      position: fixed;
+      bottom: 25px;
+      right: 25px;
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: #007bff;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s ease, background 0.2s ease;
+      z-index: 1000;
+    }
+
+    .chat-btn:hover {
+      background: #0056b3;
+      transform: scale(1.05);
+    }
+
+    .chat-btn img {
+      width: 35px;
+      height: 35px;
+    }
+
+    /* --- Chatbot Popup Modal --- */
+    .chatbot-popup {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      width: 600px;
+      max-width: 90%;
+      height: 600px;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chatbot-popup.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .chatbot-header {
+      background: #007bff;
+      color: white;
+      padding: 14px;
+      text-align: center;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chatbot-header button {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .chatbot-iframe {
+      flex: 1;
+      border: none;
+      width: 100%;
+      background: #fff;
+    }
+
+    /* Overlay for dark background */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+      z-index: 1500;
+    }
+
+    .overlay.show {
+      opacity: 1;
+      visibility: visible;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎉 Discover Local Events Near You</h1>
+    <p>Find concerts, fests, workshops, and more happening around your city!</p>
+  </header>
+
+  <section class="event-grid">
+    <div class="event-card">
+      <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=800" alt="Music Fest">
+      <h3>Beat Fusion</h3>
+      <p>St. Joseph Engineering College · Day 1, 10:30 AM</p>
+      <a href="https://sjec.ac.in/events">Register Now</a>
+    </div>
+
+    <div class="event-card">
+      <img src="https://images.unsplash.com/photo-1529070538774-1843cb3265df?w=800" alt="Food Fest">
+      <h3>Code Crusaders</h3>
+      <p>Sahyadri College of Engineering ·  Day 1, 9:00 AM</p>
+      <a href="https://sosc.org.in/events/">Register Now</a>
+    </div>
+
+    <div class="event-card">
+      <img src="https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=800" alt="Tech Meetup">
+      <h3>Hack-o-Holic</h3>
+      <p>Shree Devi Institute of Technology · Day 2, 10:00 AM</p>
+      <a href="https://sdit.ac.in/category/events/">Register Now</a>
+    </div>
+  </section>
+
+  <!-- Chatbot Floating Button -->
+  <button class="chat-btn" id="chatToggle" aria-label="Open Chatbot">
+    <img src="https://cdn-icons-png.flaticon.com/512/4712/4712139.png" alt="Chatbot" />
+  </button>
+
+  <!-- Chatbot Popup -->
+  <div class="overlay" id="overlay"></div>
+
+  <div class="chatbot-popup" id="chatbot">
+    <div class="chatbot-header">
+      <span>Local Event Bot 🤖</span>
+      <button id="closeChat">&times;</button>
+    </div>
+    <!-- Replace src with your chatbot UI -->
+    <iframe src="index.html" class="chatbot-iframe" title="Chatbot"></iframe>
+  </div>
+
+  <script>
+    const chatBtn = document.getElementById('chatToggle');
+    const chatPopup = document.getElementById('chatbot');
+    const overlay = document.getElementById('overlay');
+    const closeBtn = document.getElementById('closeChat');
+
+    chatBtn.addEventListener('click', () => {
+      chatPopup.classList.add('show');
+      overlay.classList.add('show');
+    });
+
+    closeBtn.addEventListener('click', closeChat);
+    overlay.addEventListener('click', closeChat);
+
+    function closeChat() {
+      chatPopup.classList.remove('show');
+      overlay.classList.remove('show');
+    }
+  </script>
+</body>
+</html>
