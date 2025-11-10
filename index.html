@@ -69,6 +69,19 @@
       <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
     </svg>
   </button>
+  <button id="history-btn" title="Show History"
+  class="bg-purple-100 hover:bg-purple-200 text-purple-700 p-3 rounded-full shadow-md transition transform hover:scale-105">
+  🕓
+</button>
+<!-- 📜 Chat History Popup -->
+<div id="history-popup" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+  <div class="bg-white rounded-2xl shadow-2xl w-80 max-h-[80vh] p-4 overflow-y-auto relative">
+    <button id="close-history" class="absolute top-2 right-3 text-gray-500 hover:text-gray-700 text-xl">&times;</button>
+    <h2 class="text-lg font-semibold text-purple-700 mb-3">💬 Chat History</h2>
+    <div id="chat-history-list" class="space-y-2"></div>
+  </div>
+</div>
+
 
   <!-- Existing Send Button -->
   <button id="send-button"
@@ -93,6 +106,120 @@ document.getElementById('clear-button').addEventListener('click', clearChat);
 
 
 let chatHistory = [];
+/* === 🕓 FINAL CLEAN CHAT HISTORY SYSTEM === */
+
+// Load stored chats and current session
+let chatSessions = JSON.parse(localStorage.getItem("chatSessions") || "[]");
+let currentChat = JSON.parse(localStorage.getItem("currentChat") || "null");
+
+// Initialize if first run
+if (!currentChat) {
+  currentChat = { id: Date.now(), title: `Chat ${chatSessions.length + 1}`, messages: [] };
+  chatSessions.push(currentChat);
+  saveSessions();
+}
+
+// 🧠 Safe wrapper for appendMessage — records message in same chat
+const originalAppend = appendMessage;
+appendMessage = function (text, sender = "bot") {
+  originalAppend(text, sender);
+  currentChat.messages.push({ sender, text });
+  saveSessions();
+};
+
+// Save to localStorage
+function saveSessions() {
+  const existingIndex = chatSessions.findIndex(c => c.id === currentChat.id);
+  if (existingIndex !== -1) chatSessions[existingIndex] = currentChat;
+  else chatSessions.push(currentChat);
+  localStorage.setItem("chatSessions", JSON.stringify(chatSessions));
+  localStorage.setItem("currentChat", JSON.stringify(currentChat));
+}
+
+// 🆕 Start a brand-new chat session
+function startNewChat() {
+  currentChat = { id: Date.now(), title: `Chat ${chatSessions.length + 1}`, messages: [] };
+  chatSessions.push(currentChat);
+  saveSessions();
+  chatWindow.innerHTML = "";
+  appendMessage("👋 New chat started! Type 'colleges' to begin.", "bot");
+}
+
+// 📜 Show history popup
+function showHistory() {
+  historyList.innerHTML = "";
+
+  if (chatSessions.length === 0) {
+    historyList.innerHTML = `<p class="text-gray-400 text-sm text-center">No saved chats yet</p>`;
+  } else {
+    chatSessions.forEach((chat, index) => {
+      const row = document.createElement("div");
+      row.className = "p-2 bg-gray-100 rounded-lg flex justify-between items-center hover:bg-purple-50 cursor-pointer transition";
+      row.innerHTML = `
+        <span class="truncate w-40">${chat.title}</span>
+        <button onclick="deleteChat(${chat.id})" class="text-red-500 hover:text-red-700 text-sm">🗑</button>
+      `;
+      row.onclick = (e) => {
+        if (e.target.tagName !== "BUTTON") loadChat(chat.id);
+      };
+      historyList.appendChild(row);
+    });
+
+    // 🧹 Add “Clear All” button at bottom
+    const clearAll = document.createElement("button");
+    clearAll.textContent = "🗑 Clear All History";
+    clearAll.className = "w-full mt-3 bg-red-500 text-white py-2 rounded-md hover:bg-red-600";
+    clearAll.onclick = clearAllHistory;
+    historyList.appendChild(clearAll);
+  }
+
+  historyPopup.classList.remove("hidden");
+}
+
+// 📂 Load selected chat
+function loadChat(id) {
+  const found = chatSessions.find(c => c.id === id);
+  if (!found) return;
+  currentChat = found;
+  localStorage.setItem("currentChat", JSON.stringify(currentChat));
+
+  chatWindow.innerHTML = "";
+  found.messages.forEach(m => originalAppend(m.text, m.sender));
+
+  historyPopup.classList.add("hidden");
+}
+
+// 🗑 Delete a single chat
+function deleteChat(id) {
+  chatSessions = chatSessions.filter(c => c.id !== id);
+  if (currentChat.id === id) {
+    startNewChat();
+  }
+  saveSessions();
+  showHistory();
+}
+
+// 🧹 Delete all history
+function clearAllHistory() {
+  if (confirm("Are you sure you want to delete all chat history?")) {
+    chatSessions = [];
+    currentChat = { id: Date.now(), title: "Chat 1", messages: [] };
+    saveSessions();
+    chatWindow.innerHTML = "";
+    appendMessage("🧹 All chat history cleared! Type 'colleges' to begin.", "bot");
+    historyPopup.classList.add("hidden");
+  }
+}
+
+// 🧾 Hook UI buttons
+const historyBtn = document.getElementById("history-btn");
+const historyPopup = document.getElementById("history-popup");
+const closeHistory = document.getElementById("close-history");
+const historyList = document.getElementById("chat-history-list");
+
+historyBtn.addEventListener("click", showHistory);
+closeHistory.addEventListener("click", () => historyPopup.classList.add("hidden"));
+
 
 const collegeData = {
   "St. Joseph Engineering College": {
